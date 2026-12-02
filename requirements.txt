@@ -1,0 +1,6 @@
+numpy
+pandas
+scipy
+matplotlib
+jupyterlab
+scikit-surprise   # untuk NMF (02_NMF)
