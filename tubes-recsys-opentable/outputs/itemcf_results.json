@@ -1,0 +1,100 @@
+{
+  "config": {
+    "MIN_USER_REVIEWS": 3,
+    "MIN_ITEM_REVIEWS": 5,
+    "TEST_RATIO": 0.2,
+    "VAL_RATIO": 0.2,
+    "RELEVANT_THRESHOLD": 4.0,
+    "TOP_N_LIST": [
+      5,
+      10
+    ],
+    "SEED": 42
+  },
+  "best_params": {
+    "K": 20,
+    "shrinkage": 50.0,
+    "reg": 0.0
+  },
+  "data_stats": [
+    {
+      "tahap": "mentah",
+      "baris": 19537,
+      "pasangan_unik": 6366,
+      "user": 1309,
+      "restoran": 91,
+      "sparsity": 0.9465576440366357
+    },
+    {
+      "tahap": "setelah agregasi",
+      "baris": 6366,
+      "pasangan_unik": 6366,
+      "user": 1309,
+      "restoran": 91,
+      "sparsity": 0.9465576440366357
+    },
+    {
+      "tahap": "k-core (u>=3, i>=5)",
+      "baris": 5535,
+      "pasangan_unik": 5535,
+      "user": 652,
+      "restoran": 91,
+      "sparsity": 0.9067113867727364
+    }
+  ],
+  "rating": [
+    {
+      "model": "Global mean",
+      "RMSE": 0.9032870514448803,
+      "MAE": 0.7177689150527029,
+      "coverage": NaN
+    },
+    {
+      "model": "Baseline bias",
+      "RMSE": 0.8725628893057911,
+      "MAE": 0.6623992032439266,
+      "coverage": NaN
+    },
+    {
+      "model": "Item-based CF (K=20, shrink=50, reg=0)",
+      "RMSE": 1.0310128035439672,
+      "MAE": 0.7190939878533079,
+      "coverage": 0.9386686611817502
+    },
+    {
+      "model": "  \u2514 hanya pasangan dgn tetangga",
+      "RMSE": 1.039256601056496,
+      "MAE": 0.7177011472926323,
+      "coverage": NaN
+    }
+  ],
+  "topn": [
+    {
+      "model": "Popularity",
+      "Precision@5": 0.07013888888888903,
+      "Recall@5": 0.16069017305996472,
+      "NDCG@5": 0.12165497196835243,
+      "Precision@10": 0.06232638888888916,
+      "Recall@10": 0.2785785298806132,
+      "NDCG@10": 0.162089026250765
+    },
+    {
+      "model": "Baseline bias",
+      "Precision@5": 0.04201388888888883,
+      "Recall@5": 0.07650280130748881,
+      "NDCG@5": 0.06225976081588221,
+      "Precision@10": 0.04097222222222235,
+      "Recall@10": 0.15365478946208114,
+      "NDCG@10": 0.08616035640817002
+    },
+    {
+      "model": "Item-based CF",
+      "Precision@5": 0.04652777777777772,
+      "Recall@5": 0.09613739125457875,
+      "NDCG@5": 0.08081434612307398,
+      "Precision@10": 0.042708333333333466,
+      "Recall@10": 0.17341900479921313,
+      "NDCG@10": 0.10549084459757985
+    }
+  ]
+}
