@@ -1,0 +1,312 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{cite}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit}
+\usepackage[hidelinks]{hyperref}
+\renewcommand{\tablename}{Tabel}
+\renewcommand{\figurename}{Gambar}
+\renewcommand{\abstractname}{Abstrak}
+\def\IEEEkeywordsname{Kata kunci}
+\newcommand{\eng}[1]{\textit{#1}}
+\makeatletter
+\newcommand{\linebreakand}{\end{@IEEEauthorhalign}\hfill\mbox{}\par\mbox{}\hfill\begin{@IEEEauthorhalign}}
+\makeatother
+
+\begin{document}
+
+\title{Sistem Rekomendasi Restoran Hybrid Berbasis Item-Based Collaborative Filtering, NMF, dan Content-Based Filtering Atribut pada Data OpenTable}
+
+\author{
+\IEEEauthorblockN{Faisal Surya Saputra}
+\IEEEauthorblockA{\textit{School of Computing} \\
+\textit{Telkom University}\\
+Bandung, Indonesia \\
+faisalwp@student.telkomuniversity.ac.id}
+\and
+\IEEEauthorblockN{Faza Farih Riyadi}
+\IEEEauthorblockA{\textit{School of Computing} \\
+\textit{Telkom University}\\
+Bandung, Indonesia \\
+fazafarih@student.telkomuniversity.ac.id}
+\linebreakand
+\IEEEauthorblockN{Ali Luqmanul Hakim}
+\IEEEauthorblockA{\textit{School of Computing} \\
+\textit{Telkom University}\\
+Bandung, Indonesia \\
+aliluqmanulhakim@student.telkomuniversity.ac.id}
+\and
+\IEEEauthorblockN{Hafizh Marfiansyah Putra}
+\IEEEauthorblockA{\textit{School of Computing} \\
+\textit{Telkom University}\\
+Bandung, Indonesia \\
+hafizhmp@student.telkomuniversity.ac.id}
+\linebreakand
+\IEEEauthorblockN{Ryan Ghafran Luhur}
+\IEEEauthorblockA{\textit{School of Computing} \\
+\textit{Telkom University}\\
+Bandung, Indonesia \\
+ryanghafran@student.telkomuniversity.ac.id}
+}
+
+\maketitle
+
+\begin{abstract}
+Penelitian ini membangun sistem rekomendasi restoran \eng{hybrid} pada data OpenTable yang memuat rating keseluruhan dan empat kriteria, yaitu \eng{food}, \eng{service}, \eng{ambience}, dan \eng{value}. Tiga algoritma dikembangkan, yaitu \eng{item-based collaborative filtering} (CF) dengan \eng{adjusted cosine} dan \eng{shrinkage}, \eng{non-negative matrix factorization} (NMF) bermasker, serta \eng{content-based filtering} (CBF) yang memakai profil atribut restoran hasil standarisasi. Ketiganya digabung secara \eng{parallelized} dengan strategi \eng{weighted} dan varian \eng{switching}. Analisis data menunjukkan 67,4\% baris merupakan rating berulang untuk pasangan pengguna dan restoran yang sama, sehingga hanya tersisa 6.366 interaksi unik dengan \eng{sparsity} 94,7\%. Pada data uji, Item-based CF mencapai NDCG@10 sebesar 0,105, lebih tinggi daripada NMF (0,092) dan CBF (0,086), tetapi masih jauh di bawah Popularity (0,162). \eng{Hybrid} yang menggabungkan ketiga algoritma dengan prior popularitas mencapai NDCG@10 0,160 hingga 0,162 dan Recall@10 hingga 0,284. Nilai tersebut menyamai Popularity, tetapi belum melampauinya secara konsisten. \eng{Hybrid} melampaui Popularity pada pengguna dengan riwayat tiga sampai empat rating. Hasil ini menunjukkan bahwa pada data restoran yang kecil, jarang, dan condong ke rating tinggi, sinyal non-personal sangat dominan dan perlu diperhitungkan dalam desain \eng{hybrid}.
+\end{abstract}
+
+\begin{IEEEkeywords}
+sistem rekomendasi, collaborative filtering, NMF, content-based filtering, hybrid, OpenTable
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+Sistem rekomendasi membantu pengguna menemukan item yang relevan di antara banyak pilihan. Pada domain restoran, keputusan pengguna dipengaruhi beberapa aspek sekaligus, misalnya kualitas makanan, pelayanan, suasana, dan kesesuaian harga. Data rating multikriteria menangkap aspek-aspek tersebut secara eksplisit \cite{adomavicius2007}, sehingga dapat dimanfaatkan sebagai sumber atribut item, bukan hanya sebagai target prediksi.
+
+Dua pendekatan utama sistem rekomendasi memiliki kelemahan yang saling melengkapi. \eng{Collaborative filtering} (CF) memanfaatkan pola rating bersama antarpengguna, tetapi kinerjanya turun ketika data sangat jarang. \eng{Content-based filtering} (CBF) memanfaatkan karakteristik item sehingga tidak bergantung pada adanya pengguna yang merating dua item yang sama, tetapi kualitasnya dibatasi oleh kaya atau tidaknya atribut \cite{lops2011}. \eng{Hybrid recommender} berupaya menggabungkan keduanya \cite{burke2002}. Di sisi lain, sejumlah studi menunjukkan bahwa model non-personal sederhana seperti Popularity sering menjadi pembanding yang sangat kuat pada tugas Top-N \cite{cremonesi2010,dacrema2019}.
+
+Tugas ini membangun dan mengevaluasi tiga algoritma beserta \eng{hybrid}-nya pada data OpenTable \cite{zheng2024}: Item-based CF sebagai pendekatan \eng{memory-based} CF, NMF sebagai pendekatan \eng{model-based} CF, dan CBF berbasis atribut terstruktur. Kontribusi laporan ini adalah: (1) analisis kualitas data yang menemukan banyak rating berulang dan menghitung ulang \eng{sparsity} yang sebenarnya; (2) protokol evaluasi seragam dengan pembagian data per pengguna, pemilihan hiperparameter di data validasi, dan metrik rating maupun Top-N; (3) desain \eng{hybrid weighted} dengan varian \eng{switching} beserta ablasi prior popularitas; dan (4) analisis kinerja per segmen pengguna.
+
+\section{Related Work}
+
+Item-based CF diperkenalkan oleh Sarwar dkk. \cite{sarwar2001}, yang menghitung kemiripan antaritem dari pola rating dan menunjukkan bahwa \eng{adjusted cosine}, yaitu cosine setelah rating dikurangi rata-rata pengguna, lebih akurat daripada cosine biasa. Koren \cite{koren2010} memperkenalkan model \eng{neighborhood} yang memprediksi deviasi dari \eng{baseline} $\mu + b_u + b_i$ serta menekankan pentingnya regularisasi dan \eng{shrinkage} kemiripan ketika jumlah pengguna bersama sedikit.
+
+Pada keluarga \eng{matrix factorization}, Koren dkk. \cite{koren2009} merangkum faktorisasi laten untuk rating eksplisit. NMF dari Lee dan Seung \cite{lee1999,lee2001} membatasi faktor agar non-negatif sehingga representasinya bersifat aditif dan lebih mudah ditafsirkan. Luo dkk. \cite{luo2014} menurunkan aturan pembaruan multiplikatif NMF yang hanya memakai rating teramati dan memuat regularisasi, yang menjadi dasar implementasi pada tugas ini.
+
+CBF merepresentasikan item dengan fitur kontennya dan membandingkannya dengan profil preferensi pengguna \cite{pazzani2007,lops2011}. Pada sistem rekomendasi multikriteria, rating per kriteria umumnya dipakai untuk memperbaiki prediksi rating keseluruhan \cite{adomavicius2007}. Laporan ini memakai rating kriteria dengan cara lain, yaitu sebagai atribut item untuk CBF.
+
+Burke \cite{burke2002} mengelompokkan strategi \eng{hybrid}, antara lain \eng{weighted} dan \eng{switching}. Jannach dkk. \cite{jannach2010} membedakan desain \eng{monolithic}, \eng{parallelized}, dan \eng{pipelined}. Cremonesi dkk. \cite{cremonesi2010} serta Ferrari Dacrema dkk. \cite{dacrema2019} menunjukkan bahwa evaluasi Top-N perlu selalu menyertakan pembanding non-personal yang kuat, sedangkan Abdollahpouri dkk. \cite{abdollahpouri2017} membahas bias popularitas pada model \eng{ranking}.
+
+\section{Proposed Methods}
+
+\subsection{Dataset dan Praproses}
+
+Data OpenTable \cite{zheng2024} berisi rating restoran dengan rating keseluruhan $r$ dan empat rating kriteria (\eng{food}, \eng{service}, \eng{ambience}, \eng{value}) pada skala 1 sampai 5. Analisis awal menemukan bahwa 13.171 dari 19.537 baris (67,4\%) merupakan rating berulang untuk pasangan pengguna dan restoran yang sama. Karena tidak tersedia kolom waktu, semua rating untuk pasangan yang sama dirata-ratakan. Beberapa \texttt{user\_id} memiliki lebih dari seribu baris, yang mengindikasikan satu ID dapat mewakili lebih dari satu orang. Hal ini dicatat sebagai keterbatasan data.
+
+Selanjutnya dilakukan \eng{filtering k-core} iteratif hingga setiap pengguna memiliki minimal tiga rating dan setiap restoran minimal lima rating. Ringkasan tiap tahap ditunjukkan pada Tabel~\ref{tab:data}. Data akhir condong ke rating tinggi: rata-rata rating 4,29, dengan 79,3\% rating bernilai minimal 4.
+
+\begin{table}[t]
+\caption{Statistik Data per Tahap Praproses}
+\label{tab:data}
+\centering
+\begin{tabular}{lrrrr}
+\toprule
+Tahap & Interaksi & Pengguna & Restoran & \eng{Sparsity} \\
+\midrule
+Data mentah (baris) & 19.537 & 1.309 & 91 & -- \\
+Agregasi pasangan unik & 6.366 & 1.309 & 91 & 94,66\% \\
+\eng{k-core} (u $\ge$ 3, i $\ge$ 5) & 5.535 & 652 & 91 & 90,67\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Pembagian Data dan Protokol}
+
+Pembagian dilakukan per pengguna agar setiap pengguna di data uji memiliki riwayat di data latih. Untuk setiap pengguna, 20\% rating diambil acak sebagai data uji (minimal satu), lalu 20\% sisanya sebagai data validasi (minimal satu), dan sisanya data latih. Hasilnya 3.101 rating latih, 1.097 validasi, dan 1.337 uji. Hiperparameter dipilih dengan model yang dilatih di data latih dan dinilai di data validasi. Model final dilatih ulang pada gabungan latih dan validasi, lalu dievaluasi satu kali pada data uji. Semua model memakai pembagian dan fungsi evaluasi yang sama.
+
+\subsection{Pembanding}
+
+Tiga pembanding non-personal dipakai: \eng{global mean} $\mu$; \eng{baseline bias} $b_{ui} = \mu + b_u + b_i$, dengan $b_i$ dan $b_u$ dihitung bertahap dan diregularisasi ($\lambda_i = 10$, $\lambda_u = 5$) \cite{koren2010}; serta Popularity, yang mengurutkan restoran berdasarkan jumlah pengguna yang merating di data latih.
+
+\subsection{Item-Based Collaborative Filtering}
+
+Kemiripan antarrestoran dihitung dengan \eng{adjusted cosine} \cite{sarwar2001}, lalu dikalikan faktor \eng{shrinkage} $n_{ij}/(n_{ij}+\beta)$, dengan $n_{ij}$ jumlah pengguna yang merating kedua restoran. Prediksi dihitung sebagai koreksi terhadap \eng{baseline}:
+\begin{equation}
+\hat r_{ui} = b_{ui} + \frac{\sum_{j \in N_K(i;u)} s_{ij}\,(r_{uj} - b_{uj})}{\lambda + \sum_{j \in N_K(i;u)} s_{ij}}
+\label{eq:knn}
+\end{equation}
+dengan $N_K(i;u)$ maksimal $K$ restoran berkemiripan positif tertinggi terhadap $i$ yang telah dirating pengguna $u$. Parameter $\lambda$ meredam koreksi ketika total kemiripan tetangga kecil. Jika tidak ada tetangga, prediksi sama dengan $b_{ui}$, dan pasangan tersebut ditandai tidak memiliki tetangga. Hiperparameter yang diuji adalah $K \in \{5,10,20,40\}$, $\beta \in \{0,10,25,50\}$, dan $\lambda \in \{0; 0{,}5; 1; 2\}$.
+
+\subsection{Non-Negative Matrix Factorization}
+
+NMF mendekati matriks rating sebagai $\hat r_{ui} = \mathbf{p}_u^{\top}\mathbf{q}_i$ dengan $\mathbf{p}_u, \mathbf{q}_i \in \mathbb{R}^{k}_{\ge 0}$. Fungsi objektif hanya dihitung pada himpunan rating teramati $\mathcal{K}$:
+\begin{equation}
+\begin{aligned}
+\min_{P,Q \ge 0}\; & \sum_{(u,i) \in \mathcal{K}} \big(r_{ui} - \mathbf{p}_u^{\top}\mathbf{q}_i\big)^2 \\
+& + \lambda_u \sum_u |I_u|\,\lVert \mathbf{p}_u \rVert^2 + \lambda_i \sum_i |U_i|\,\lVert \mathbf{q}_i \rVert^2
+\end{aligned}
+\end{equation}
+dan diselesaikan dengan pembaruan multiplikatif \cite{lee2001,luo2014}:
+\begin{equation}
+p_{uf} \leftarrow p_{uf}\,\frac{\sum_{i \in I_u} q_{if}\, r_{ui}}{\sum_{i \in I_u} q_{if}\, \hat r_{ui} + \lambda_u |I_u|\, p_{uf}}
+\end{equation}
+dan bentuk simetris untuk $q_{if}$. Faktor diinisialisasi seragam pada $[0, 2\sqrt{\mu/k}]$ agar prediksi awal mendekati $\mu$. Hiperparameter yang diuji adalah $k \in \{2,5,10,20,40\}$, $\lambda_u = \lambda_i \in \{0{,}02; 0{,}06; 0{,}15; 0{,}3\}$, dan jumlah \eng{epoch} $\in \{20,50,100\}$.
+
+\subsection{Content-Based Filtering Berbasis Atribut}
+
+Setiap restoran direpresentasikan dengan vektor rata-rata empat rating kriteria yang dihitung hanya dari data latih untuk mencegah kebocoran data. Vektor tersebut distandarisasi dengan \eng{z-score} per atribut antarrestoran. Tanpa standarisasi, rata-rata cosine antarrestoran adalah 0,999 karena hampir semua restoran memiliki rata-rata 4 sampai 5. Setelah standarisasi, nilainya tersebar pada $[-1, 1]$. Kemiripan atribut $s^{attr}_{ij}$ adalah cosine antarvektor z-score, dan prediksi memakai bentuk yang sama dengan (\ref{eq:knn}) dengan $s_{ij}$ diganti $s^{attr}_{ij}$. Dengan demikian dua restoran dapat dianggap mirip meskipun tidak ada pengguna yang merating keduanya. Varian profil pengguna, yaitu cosine antara $\sum_{j} (r_{uj}-b_{uj})\,\mathbf{x}_j$ dan $\mathbf{x}_i$, juga diuji sebagai pembanding. Hiperparameter yang diuji adalah $K \in \{5,10,20,40\}$ dan $\lambda \in \{0; 0{,}5; 1; 2\}$.
+
+\subsection{Desain Hybrid}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=2pt, align=center, font=\scriptsize, minimum height=0.62cm, inner sep=2pt},
+  arr/.style={-{Stealth[length=1.6mm]}, thin}]
+\node[box, minimum width=7.6cm] (in) {Data latih: interaksi pengguna--restoran dan rating kriteria};
+\node[box, below=0.45cm of in, xshift=-2.85cm, minimum width=1.75cm] (icf) {Item-based\\CF};
+\node[box, right=0.15cm of icf, minimum width=1.75cm] (nmf) {NMF};
+\node[box, right=0.15cm of nmf, minimum width=1.75cm] (cbf) {CBF\\atribut};
+\node[box, right=0.15cm of cbf, minimum width=1.75cm, dashed] (pop) {Prior\\popularitas};
+\foreach \n in {icf,nmf,cbf,pop} \draw[arr] (in.south -| \n.north) -- (\n.north);
+\node[box, below=0.45cm of nmf, xshift=0.95cm, minimum width=7.6cm] (norm) {Normalisasi z-score per pengguna};
+\foreach \n in {icf,nmf,cbf,pop} \draw[arr] (\n.south) -- (\n.south |- norm.north);
+\node[box, below=0.35cm of norm, minimum width=7.6cm] (w) {Penggabungan \eng{weighted}; \eng{switching}: jika Item-CF tanpa tetangga,\\bobotnya dialihkan ke NMF dan CBF};
+\draw[arr] (norm) -- (w);
+\node[box, below=0.35cm of w, minimum width=7.6cm] (out) {Daftar rekomendasi Top-N restoran yang belum dikunjungi};
+\draw[arr] (w) -- (out);
+\end{tikzpicture}
+\caption{Arsitektur \eng{hybrid parallelized} yang diusulkan.}
+\label{fig:arch}
+\end{figure}
+
+Ketiga model dijalankan secara paralel (Gambar~\ref{fig:arch}). Untuk rekomendasi Top-N, skor setiap komponen dinormalisasi dengan \eng{z-score} per pengguna, lalu digabung:
+\begin{equation}
+s^{hyb}_{ui} = w_{icf}\,\tilde s^{icf}_{ui} + w_{nmf}\,\tilde s^{nmf}_{ui} + w_{cbf}\,\tilde s^{cbf}_{ui} + w_{pop}\,\tilde s^{pop}_{ui}
+\end{equation}
+dengan $\sum w = 1$. Bobot setiap algoritma dibatasi minimal 0,1 agar ketiganya benar-benar terlibat, sedangkan $w_{pop}$ boleh bernilai nol. Pada varian \eng{switching}, untuk pasangan yang tidak memiliki tetangga Item-CF, $w_{icf}$ dialihkan ke NMF dan CBF sebanding dengan bobot keduanya. Empat varian dievaluasi: H1 (tiga algoritma), H2 (H1 dengan \eng{switching}), H3 (tiga algoritma dengan prior), dan H4 (H3 dengan \eng{switching}). Untuk prediksi rating, bentuk yang sama dipakai tanpa normalisasi dan dengan \eng{baseline bias} sebagai prior. Bobot dicari dengan grid langkah 0,1 pada data validasi.
+
+\subsection{Metrik Evaluasi}
+
+Akurasi rating diukur dengan RMSE dan MAE. Untuk Top-N, kandidat adalah semua restoran yang belum dirating pengguna di data latih, dan restoran di data uji dengan rating minimal 4 dianggap relevan. Metrik yang dipakai adalah Precision@N, Recall@N, dan NDCG@N \cite{jarvelin2002} dengan $N \in \{5, 10\}$, dirata-ratakan atas 576 pengguna uji yang memiliki setidaknya satu restoran relevan. Hiperparameter setiap algoritma dipilih berdasarkan NDCG@10 validasi karena tujuan sistem adalah \eng{ranking}.
+
+\section{Result and Discussion}
+
+\subsection{Hiperparameter Terpilih}
+
+Konfigurasi terpilih adalah: Item-based CF dengan $K=20$, $\beta=50$, $\lambda=0$; NMF dengan $k=5$, regularisasi 0,3, dan 100 \eng{epoch}; serta CBF varian kNN dengan $K=40$, $\lambda=0$. Pada CBF, varian kNN (NDCG@10 validasi 0,086) lebih baik daripada varian profil pengguna (0,069). Pada Item-based CF dan CBF, konfigurasi dengan RMSE validasi terbaik selalu memakai $\lambda$ besar sehingga prediksinya hampir sama dengan \eng{baseline}. Konfigurasi tersebut menghilangkan sinyal \eng{ranking}, sehingga terjadi \eng{trade-off} antara akurasi rating dan kualitas Top-N. Pada NMF, RMSE latih terus turun hingga sekitar 0,28, sedangkan RMSE validasi mencapai minimum sekitar \eng{epoch} keenam. Hal ini menunjukkan \eng{overfitting} kuat karena rata-rata pengguna hanya memiliki 4,8 rating latih. Bobot \eng{hybrid} terbaik untuk Top-N adalah $(w_{icf}, w_{nmf}, w_{cbf}, w_{pop}) = (0{,}1;\,0{,}8;\,0{,}1;\,0)$ untuk H1 dan H2, $(0{,}2;\,0{,}1;\,0{,}1;\,0{,}6)$ untuk H3, serta $(0{,}1;\,0{,}2;\,0{,}1;\,0{,}6)$ untuk H4. H3 dipilih sebagai varian final karena NDCG@10 validasinya tertinggi (0,145).
+
+\subsection{Hasil pada Data Uji}
+
+\begin{table*}[t]
+\caption{Hasil Evaluasi pada Data Uji (576 Pengguna untuk Top-N, 1.337 Rating untuk Prediksi Rating)}
+\label{tab:results}
+\centering
+\begin{tabular}{llcccccccc}
+\toprule
+Kelompok & Model & P@5 & R@5 & NDCG@5 & P@10 & R@10 & NDCG@10 & RMSE & MAE \\
+\midrule
+\multirow{3}{*}{Pembanding} & Global mean & -- & -- & -- & -- & -- & -- & 0,903 & 0,718 \\
+ & Baseline bias & 0,042 & 0,077 & 0,062 & 0,041 & 0,154 & 0,086 & \textbf{0,873} & \textbf{0,662} \\
+ & Popularity & \textbf{0,070} & \textbf{0,161} & \textbf{0,122} & 0,062 & 0,279 & \textbf{0,162} & -- & -- \\
+\midrule
+\multirow{3}{*}{Algoritma} & Item-based CF & 0,047 & 0,096 & 0,081 & 0,043 & 0,173 & 0,105 & 1,031 & 0,719 \\
+ & NMF & 0,041 & 0,074 & 0,061 & 0,043 & 0,168 & 0,092 & 0,994 & 0,801 \\
+ & CBF atribut & 0,040 & 0,067 & 0,066 & 0,038 & 0,133 & 0,086 & 0,975 & 0,692 \\
+\midrule
+\multirow{4}{*}{\eng{Hybrid}} & H1: weighted & 0,041 & 0,073 & 0,061 & 0,043 & 0,169 & 0,093 & 0,945 & 0,701 \\
+ & H2: weighted + switching & 0,041 & 0,074 & 0,063 & 0,043 & 0,167 & 0,093 & 0,943 & 0,701 \\
+ & H3: weighted + prior (final) & 0,069 & 0,151 & 0,121 & 0,061 & 0,267 & 0,160 & 0,881 & 0,673 \\
+ & H4: weighted + prior + switching & \textbf{0,070} & 0,157 & 0,120 & \textbf{0,063} & \textbf{0,284} & \textbf{0,162} & 0,882 & 0,673 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_topn.pdf}
+\caption{NDCG@10 dan Recall@10 seluruh model pada data uji.}
+\label{fig:topn}
+\end{figure}
+
+Tabel~\ref{tab:results} dan Gambar~\ref{fig:topn} merangkum hasil pada data uji. Di antara tiga algoritma, Item-based CF memiliki kualitas \eng{ranking} terbaik (NDCG@10 0,105, naik 22\% dari \eng{baseline bias}). NMF sedikit di atas \eng{baseline}, sedangkan CBF setara dengan \eng{baseline}. Untuk prediksi rating, tidak ada algoritma personal yang mengalahkan \eng{baseline bias} (RMSE 0,873). CBF memiliki RMSE terbaik di antara ketiganya (0,975).
+
+Popularity merupakan model terkuat pada tugas Top-N, dengan NDCG@10 0,162. Hasil ini sejalan dengan temuan bahwa pembanding non-personal sering kompetitif \cite{cremonesi2010,dacrema2019}. Pada data ini penyebabnya diperkuat oleh tiga faktor: katalog hanya 91 restoran, sekitar 79\% rating bernilai tinggi sehingga restoran populer hampir selalu relevan, dan riwayat pengguna sangat pendek.
+
+\eng{Hybrid} tanpa prior (H1 dan H2) memperoleh NDCG@10 0,093. Nilai ini di atas NMF dan CBF tetapi di bawah Item-based CF. Bobot terbaiknya didominasi NMF, sedangkan Item-based CF dan CBF berada di batas minimum. Penggabungan tiga sinyal personal yang sama-sama lemah tidak menghasilkan \eng{ranking} yang lebih baik daripada komponen terkuatnya. \eng{Switching} hanya memberi tambahan kecil.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_sens.pdf}
+\caption{Sensitivitas NDCG@10 validasi \eng{hybrid} H3 terhadap bobot prior popularitas.}
+\label{fig:sens}
+\end{figure}
+
+Menambahkan prior popularitas menaikkan kinerja \eng{hybrid} secara tajam (Gambar~\ref{fig:sens}). NDCG@10 validasi naik dari 0,092 pada $w_{pop}=0$ dan melampaui Popularity mulai $w_{pop}=0{,}4$, dengan puncak 0,145 pada $w_{pop}=0{,}6$ dibanding 0,138 untuk Popularity. Pada data uji, H3 memperoleh NDCG@10 0,160 dan H4 0,162, sementara Recall@10 H4 (0,284) sedikit di atas Popularity (0,279). Selisih sekecil ini tidak cukup untuk menyatakan \eng{hybrid} lebih unggul daripada Popularity. Kontribusi tiga algoritma terlihat dari perbandingan H3 dengan H1: kinerjanya naik 72\% pada NDCG@10. Untuk prediksi rating, H3 dengan prior \eng{baseline} mencapai RMSE 0,881, jauh lebih baik daripada setiap algoritma tetapi masih sedikit di atas \eng{baseline bias}.
+
+\begin{table}[t]
+\caption{NDCG@10 Data Uji per Segmen Jumlah Rating Latih Pengguna}
+\label{tab:seg}
+\centering
+\begin{tabular}{lccc}
+\toprule
+Model & 2 rating & 3--4 rating & $\ge$ 5 rating \\
+ & (n = 106) & (n = 245) & (n = 225) \\
+\midrule
+Popularity & \textbf{0,180} & 0,104 & \textbf{0,217} \\
+Item-based CF & 0,104 & 0,084 & 0,129 \\
+NMF & 0,048 & 0,077 & 0,128 \\
+CBF atribut & 0,065 & 0,068 & 0,115 \\
+\eng{Hybrid} H1 & 0,058 & 0,078 & 0,126 \\
+\eng{Hybrid} H3 (final) & 0,167 & \textbf{0,108} & 0,212 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Analisis per segmen pada Tabel~\ref{tab:seg} memperlihatkan bahwa Popularity unggul jelas pada pengguna dengan dua rating, ketika model personal hampir tidak memiliki informasi. Pada segmen tiga sampai empat rating, \eng{hybrid} final (0,108) melampaui Popularity (0,104) dan semua algoritma. Pada segmen dengan riwayat terpanjang, ketiga algoritma mencapai kinerja tertingginya, tetapi Popularity masih sedikit di atas \eng{hybrid}. Temuan ini menunjukkan bahwa bobot \eng{hybrid} sebaiknya bergantung pada panjang riwayat pengguna, bukan bernilai tetap.
+
+Keterbatasan penelitian ini meliputi: identitas pengguna yang kemungkinan tercampur, atribut CBF yang hanya empat dan saling berkorelasi tinggi (0,74 sampai 0,89), serta evaluasi pada satu pembagian data acak sehingga variasi antarpembagian belum diukur.
+
+\section{Conclusion}
+
+Laporan ini membangun Item-based CF, NMF, dan CBF berbasis atribut kriteria, serta menggabungkannya dalam \eng{hybrid parallelized} dengan strategi \eng{weighted} dan \eng{switching} pada data OpenTable. Setelah rating berulang diagregasi, data menjadi sangat jarang dan condong ke rating tinggi. Pada kondisi ini Item-based CF menjadi algoritma personal terbaik untuk Top-N, sedangkan \eng{baseline bias} tetap terbaik untuk prediksi rating. Popularity merupakan pembanding terkuat. \eng{Hybrid} yang menambahkan prior popularitas menyamai Popularity secara keseluruhan dan melampauinya pada pengguna dengan riwayat menengah. Pengembangan berikutnya dapat mencakup bobot \eng{hybrid} adaptif berdasarkan panjang riwayat pengguna, NMF dengan suku bias, atribut konten tambahan seperti jenis masakan dan harga, serta evaluasi dengan beberapa pembagian data acak.
+
+\begin{thebibliography}{99}
+
+\bibitem{adomavicius2007}
+G. Adomavicius and Y. Kwon, ``New recommendation techniques for multicriteria rating systems,'' \emph{IEEE Intelligent Systems}, vol. 22, no. 3, pp. 48--55, 2007.
+
+\bibitem{lops2011}
+P. Lops, M. de Gemmis, and G. Semeraro, ``Content-based recommender systems: State of the art and trends,'' in \emph{Recommender Systems Handbook}, F. Ricci, L. Rokach, B. Shapira, and P. B. Kantor, Eds. Boston, MA, USA: Springer, 2011, pp. 73--105.
+
+\bibitem{burke2002}
+R. Burke, ``Hybrid recommender systems: Survey and experiments,'' \emph{User Modeling and User-Adapted Interaction}, vol. 12, no. 4, pp. 331--370, 2002.
+
+\bibitem{cremonesi2010}
+P. Cremonesi, Y. Koren, and R. Turrin, ``Performance of recommender algorithms on top-N recommendation tasks,'' in \emph{Proc. 4th ACM Conf. Recommender Systems}, 2010, pp. 39--46.
+
+\bibitem{dacrema2019}
+M. Ferrari Dacrema, P. Cremonesi, and D. Jannach, ``Are we really making much progress? A worrying analysis of recent neural recommendation approaches,'' in \emph{Proc. 13th ACM Conf. Recommender Systems}, 2019, pp. 101--109.
+
+\bibitem{zheng2024}
+Y. Zheng, ``OpenTable data with multi-criteria ratings,'' IEEE DataPort, 2024, doi: 10.21227/8avw-yk62.
+
+\bibitem{sarwar2001}
+B. Sarwar, G. Karypis, J. Konstan, and J. Riedl, ``Item-based collaborative filtering recommendation algorithms,'' in \emph{Proc. 10th Int. Conf. World Wide Web}, 2001, pp. 285--295.
+
+\bibitem{koren2010}
+Y. Koren, ``Factor in the neighbors: Scalable and accurate collaborative filtering,'' \emph{ACM Trans. Knowledge Discovery from Data}, vol. 4, no. 1, pp. 1--24, 2010.
+
+\bibitem{koren2009}
+Y. Koren, R. Bell, and C. Volinsky, ``Matrix factorization techniques for recommender systems,'' \emph{Computer}, vol. 42, no. 8, pp. 30--37, 2009.
+
+\bibitem{lee1999}
+D. D. Lee and H. S. Seung, ``Learning the parts of objects by non-negative matrix factorization,'' \emph{Nature}, vol. 401, pp. 788--791, 1999.
+
+\bibitem{lee2001}
+D. D. Lee and H. S. Seung, ``Algorithms for non-negative matrix factorization,'' in \emph{Advances in Neural Information Processing Systems 13}, 2001, pp. 556--562.
+
+\bibitem{luo2014}
+X. Luo, M. Zhou, Y. Xia, and Q. Zhu, ``An efficient non-negative matrix-factorization-based approach to collaborative filtering for recommender systems,'' \emph{IEEE Trans. Industrial Informatics}, vol. 10, no. 2, pp. 1273--1284, 2014.
+
+\bibitem{pazzani2007}
+M. J. Pazzani and D. Billsus, ``Content-based recommendation systems,'' in \emph{The Adaptive Web}, LNCS vol. 4321. Berlin, Germany: Springer, 2007, pp. 325--341.
+
+\bibitem{jannach2010}
+D. Jannach, M. Zanker, A. Felfernig, and G. Friedrich, \emph{Recommender Systems: An Introduction}. Cambridge, U.K.: Cambridge University Press, 2010.
+
+\bibitem{abdollahpouri2017}
+H. Abdollahpouri, R. Burke, and B. Mobasher, ``Controlling popularity bias in learning-to-rank recommendation,'' in \emph{Proc. 11th ACM Conf. Recommender Systems}, 2017, pp. 42--46.
+
+\bibitem{jarvelin2002}
+K. J{\"a}rvelin and J. Kek{\"a}l{\"a}inen, ``Cumulated gain-based evaluation of IR techniques,'' \emph{ACM Trans. Information Systems}, vol. 20, no. 4, pp. 422--446, 2002.
+
+\end{thebibliography}
+
+\end{document}
